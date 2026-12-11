@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b4730">
+<title>Nain Jaune</title>
+<meta name="claude:search" content="A playable version of the traditional French card game Nain Jaune for one player against 2 to 4 computer opponents. You play runs of cards from ace to king on a green felt table with a wooden five-box board, collecting the pots on the board cards. Works on phones, in French or English.">
+<style>
+:root{
+  --gold:#f5c518; --gold2:#c99700; --red:#c8102e; --ink:#1d1d1f; --cream:#fffdf7;
+  --cw:52px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  background:radial-gradient(ellipse at 50% 35%,#1a8556 0%,#0e5c3b 55%,#083a26 100%) fixed;
+  color:#fff;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+}
+#app{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column;
+  padding:calc(8px + env(safe-area-inset-top)) 8px calc(10px + env(safe-area-inset-bottom));gap:6px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-family:Georgia,"Times New Roman",serif;font-size:22px;margin:0;color:var(--gold);
+  text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.round{font-size:13px;opacity:.85}
+.btn{appearance:none;border:0;border-radius:999px;padding:10px 18px;font-size:16px;font-weight:700;
+  background:var(--gold);color:#2a2000;box-shadow:0 3px 0 var(--gold2);cursor:pointer}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--gold2)}
+.btn.ghost{background:rgba(255,255,255,.14);color:#fff;box-shadow:none;padding:7px 10px;font-size:13px;white-space:nowrap}
+header .btns{display:flex;gap:5px;flex:none}
+h1{white-space:nowrap}
+.sym{font-variant-emoji:text}
+
+/* opponents */
+#opps{display:flex;gap:6px}
+.opp{flex:1;min-width:0;background:rgba(0,0,0,.25);border-radius:14px;padding:6px 4px 7px;text-align:center;
+  position:relative;border:2px solid transparent;transition:border-color .2s,box-shadow .2s}
+.opp.active,.me.active{border-color:var(--gold);box-shadow:0 0 14px rgba(245,197,24,.55)}
+.avatar{width:34px;height:34px;border-radius:50%;margin:0 auto 2px;display:grid;place-items:center;
+  font-weight:800;font-size:16px;color:#222;border:2px solid rgba(255,255,255,.7)}
+.opp .name{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{font-size:13px;display:flex;justify-content:center;gap:8px;align-items:center;margin-top:2px}
+.backicon{display:inline-block;width:11px;height:15px;border-radius:2px;vertical-align:-2px;margin-right:2px;
+  background:repeating-linear-gradient(45deg,#b3122e 0 3px,#8e0d23 3px 6px);border:1px solid #fff}
+.coin{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-2px;margin-right:3px;
+  background:radial-gradient(circle at 35% 35%,#fff3a8,var(--gold) 45%,var(--gold2));border:1px solid #8a6a00}
+.bubble{position:absolute;left:50%;top:calc(100% - 4px);transform:translate(-50%,0) scale(.8);background:#fff;color:#222;
+  font-weight:800;font-size:14px;padding:4px 10px;border-radius:12px;white-space:nowrap;z-index:5;opacity:0;
+  transition:opacity .15s,transform .15s;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.bubble.show{opacity:1;transform:translate(-50%,0) scale(1)}
+.bubble.take{background:var(--gold);color:#2a2000}
+
+/* table */
+#table{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:8px}
+#board{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,auto);gap:5px;padding:9px;
+  border-radius:18px;width:min(58vw,260px);flex:none;
+  background:linear-gradient(145deg,#8a4516,#5b2a0b);box-shadow:inset 0 0 0 3px #b86b2c,0 5px 12px rgba(0,0,0,.45)}
+.box{background:#f7ebcb;border-radius:12px;color:#222;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;padding:5px 2px;gap:3px;--cw:min(9vw,36px);transition:transform .25s}
+.box.tl{grid-area:1/1}.box.tr{grid-area:1/3}.box.bl{grid-area:3/1}.box.br{grid-area:3/3}
+.box.c{grid-area:2/2;border-radius:50%;aspect-ratio:1;background:radial-gradient(circle at 40% 35%,#fff08a,#f5c518 55%,#d39f00);
+  box-shadow:0 0 0 3px #7a5200,0 0 14px rgba(255,214,0,.6)}
+.box .amt{font-weight:800;font-size:15px;background:#fff;border-radius:999px;padding:1px 7px;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.box.c .amt{background:rgba(255,255,255,.85)}
+.box .stake{font-size:10px;opacity:.7}
+.box.flash{animation:flash .9s}
+@keyframes flash{0%,100%{transform:scale(1)}30%{transform:scale(1.18);filter:brightness(1.25)}}
+.boardlabel{grid-area:2/1/3/4;display:flex;justify-content:space-between;align-items:center;padding:0 2px;
+  font-family:Georgia,serif;color:#ffd96a;font-size:11px;pointer-events:none}
+
+#pileArea{display:flex;flex-direction:column;align-items:center;gap:8px;flex:1;min-width:0;max-width:170px}
+#pile{position:relative;height:calc(var(--cw)*1.4);width:100%;--cw:min(15vw,60px)}
+#pile .card{position:absolute;top:0;transition:left .2s}
+#need{font-weight:800;font-size:16px;background:rgba(0,0,0,.3);padding:5px 12px;border-radius:999px;text-align:center}
+#need b{color:var(--gold);font-size:19px}
+
+#status{min-height:52px;text-align:center;font-size:17px;font-weight:700;display:flex;flex-direction:column;
+  justify-content:center;padding:4px 6px;margin-top:4px}
+#status .prev{font-size:13px;font-weight:500;opacity:.65}
+
+/* me */
+.me{background:rgba(0,0,0,.25);border-radius:16px;padding:8px 6px 10px;border:2px solid transparent;position:relative;margin-top:auto}
+.me .bar{display:flex;justify-content:space-between;align-items:center;padding:0 6px 8px;font-size:15px;font-weight:700}
+#hand{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--gap,5px)}
+#hand .card{cursor:default;transition:transform .15s,opacity .15s,filter .15s}
+#hand.turn .card{opacity:.4;filter:grayscale(.5)}
+#hand.turn .card.playable{opacity:1;filter:none;transform:translateY(-6px);cursor:pointer;
+  box-shadow:0 0 0 3px var(--gold),0 6px 10px rgba(0,0,0,.4)}
+.me .bubble{top:-14px}
+
+/* cards */
+.card{width:var(--cw);height:calc(var(--cw)*1.4);border-radius:calc(var(--cw)*.12);background:var(--cream);
+  position:relative;color:var(--ink);box-shadow:0 2px 4px rgba(0,0,0,.35);border:1px solid #d6d0bf;
+  font-size:calc(var(--cw)*.36);line-height:1;flex:none;overflow:hidden}
+.card.red{color:var(--red)}
+.card .tl{position:absolute;left:.18em;top:.18em;display:flex;flex-direction:column;align-items:center}
+.card .tl .r{font-weight:800;font-size:1.05em;letter-spacing:-.06em}
+.card .tl .s{font-size:.85em;margin-top:.05em}
+.card .mid{position:absolute;right:.12em;bottom:.08em;font-size:1.75em}
+.card.face .mid{font-family:Georgia,serif;font-weight:700;font-size:1.6em;right:.2em;bottom:.12em}
+.card.face{background:linear-gradient(160deg,var(--cream) 55%,#fbefc9)}
+.card.onboard::after{content:"";position:absolute;right:3px;top:3px;width:.42em;height:.42em;border-radius:50%;
+  background:var(--gold);box-shadow:0 0 0 1px #8a6a00}
+.card.pop{animation:pop .3s ease-out}
+@keyframes pop{0%{transform:translateY(-30px) scale(1.25);opacity:0}100%{transform:none;opacity:1}}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:14px}
+.modal.show{display:flex}
+.panel{background:#fffaf0;color:#222;border-radius:18px;max-width:460px;width:100%;max-height:90vh;overflow:auto;padding:18px;
+  box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.panel h2{margin:0 0 10px;font-family:Georgia,serif;color:#7a4a00}
+.panel p,.panel li{font-size:15px;line-height:1.45}
+.panel table{width:100%;border-collapse:collapse;font-size:15px;margin:8px 0 14px}
+.panel td,.panel th{padding:6px 4px;border-bottom:1px solid #eadfc8;text-align:right}
+.panel td:first-child,.panel th:first-child{text-align:left}
+.panel .pos{color:#16803c;font-weight:700}.panel .neg{color:#b3122e;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}
+.seg{border:2px solid #d9c89f;background:#fff;color:#333;border-radius:12px;padding:10px 14px;font-size:16px;font-weight:700;cursor:pointer;flex:1}
+.row.col{flex-direction:column}.row.col .seg{text-align:left;font-size:15px;font-weight:600}
+.seg.on{background:var(--gold);border-color:var(--gold2);color:#2a2000}
+label.lbl{font-weight:700;font-size:14px;color:#6b5a33;display:block}
+input[type=text]{width:100%;font-size:17px;padding:10px 12px;border-radius:12px;border:2px solid #d9c89f;margin:6px 0 14px}
+.check{display:flex;gap:8px;align-items:center;font-size:15px;margin:0 0 16px}
+.check input{width:22px;height:22px}
+.center{text-align:center}
+.minis{display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-start;--cw:24px}
+@media (max-width:360px){ .opp .name{font-size:12px} #status{font-size:15px} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div><h1>Nain Jaune</h1><div class="round" id="roundInfo"></div></div>
+    <div class="btns">
+      <button class="btn ghost" id="btnLang" aria-label="Language">FR</button>
+      <button class="btn ghost" id="btnRules">Rules</button>
+      <button class="btn ghost" id="btnNew">New game</button>
+    </div>
+  </header>
+  <div id="opps"></div>
+  <div id="table">
+    <div id="board"></div>
+    <div id="pileArea"><div id="pile"></div><div id="need"></div></div>
+  </div>
+  <div id="status"></div>
+  <div class="me" id="me">
+    <div class="bubble" id="meBubble"></div>
+    <div class="bar"><span id="meName">You</span><span id="meMeta"></span></div>
+    <div id="hand"></div>
+  </div>
+</div>
+
+<div class="modal" id="modal"><div class="panel" id="panel"></div></div>
+
+<script>
+"use strict";
+/* ================= RULES DATA ================= */
+const SUIT_CH = {S:"♠︎", H:"♥︎", D:"♦︎", C:"♣︎"};
+const RED = s => s === "H" || s === "D";
+
+/* ================= LANGUAGES ================= */
+let LANG = "en";
+const you = p => !!p.you; // human player using the default name
+const I18N = {
+  en: {
+    rankTxt: {1:"A",11:"J",12:"Q",13:"K"},
+    rankName: {1:"Ace",11:"Jack",12:"Queen",13:"King"},
+    defaultName: "You",
+    rules: "Rules", newGame: "New game", round: n => `Round ${n}`,
+    dealerShort: " · D", dealerLong: " · Dealer",
+    freeStart: "Free start", next: "Next:",
+    cantStake: p => `${you(p) ? "You can't" : p.name + " can't"} pay the stakes for a new round.`,
+    roundsPlayed: n => `${n} rounds played.`,
+    roundStart: (n, stake, d) => `Round ${n}: everyone stakes ${stake}. ${you(d) ? "You deal." : d.name + " deals."}`,
+    sans: r => `Sans ${r}`,
+    saysSans: (p, r) => `${p.name}: "Sans ${r}!"`,
+    pass: "Pass",
+    nobodyKing: p => `Nobody has a King. ${you(p) ? "You start" : p.name + " starts"} a new run.`,
+    allPass: p => `Everyone passes. ${you(p) ? "You start" : p.name + " starts"} a new run.`,
+    ruleLbl: "When nobody has the missing card",
+    ruleOpts: ["Go on to the next card, up to the King (rules sheet)", "The last player starts a new run with any card"],
+    ruleNoteRestart: "<p><b>Variant in use:</b> when nobody has the missing card, the last player starts a new run with any card straight away.</p>",
+    nobodyHas: (r, p, r2) => `Nobody has a ${r}. ${you(p) ? "You go" : p.name + " goes"} on with ${r2}.`,
+    turnFree: "Your turn: play any card to start a run.",
+    turnChoose: r => `Your turn: choose which ${r} to play.`,
+    turnOne: r => `Your turn: play your ${r}.`,
+    plays: (p, c) => `${you(p) ? "You play" : p.name + " plays"} ${c}`,
+    takes: (p, c, nm, n) => `${you(p) ? "You play" : p.name + " plays"} ${c}: "${nm} takes!" +${n}`,
+    nain: "Nain jaune",
+    held: (p, c, n) => you(p) ? `You held ${c} and double that box (+${n}).` : `${p.name} held ${c} and doubles that box (+${n}).`,
+    couldNotPay: p => `${you(p) ? "You" : p.name} could not pay in full.`,
+    grandTitle: p => `Grand opéra! ${you(p) ? "You win" : p.name + " wins"} it all`,
+    outTitle: p => you(p) ? "You are out of cards!" : `${p.name} is out of cards!`,
+    thPlayer: "Player", thCards: "Cards", thBoard: "Board", thRound: "Round", thTotal: "Total", thPoints: "Points",
+    grandNote: (p, n) => `${you(p) ? "You" : p.name} played the whole hand in one go and also ${you(p) ? "collect" : "collects"} the board: <b>+${n}</b>.`,
+    stockNote: cs => `Board cards left in the stock: ${cs}. Those boxes stay for next round.`,
+    seeResults: "See results", nextRound: "Next round",
+    youWin: "You win! 🎉", wins: p => `${p.name} wins`,
+    gameOver: r => `Game over: ${r}`, playAgain: "Play again",
+    language: "Language", yourName: "Your name", playersLbl: "Players at the table (you + computer)",
+    startPts: "Starting points", speed: "Game speed", speeds: ["Relaxed","Normal","Fast"],
+    autoplay: "Play my card automatically when I have only one choice", deal: "Deal the cards",
+    howTo: "How to play", gotIt: "Got it",
+    rulesHTML: S => `
+      <p><b>Each round</b> every player stakes 15 points on the board: 1 on the 10${S.D}, 2 on the J${S.C}, 3 on the Q${S.S}, 4 on the K${S.H} and 5 on the 7${S.D}, the <i>Nain jaune</i> in the middle.</p>
+      <p><b>Runs.</b> Cards are played in order A, 2, 3 … 10, J, Q, K, whatever the suit. You must keep playing as long as you hold the next card. When you can't, you say <i>"Sans …"</i> and the next player holding that card carries on.</p>
+      <p>If nobody has it, the last player goes on with the following rank. After a King, the player starts a new run with any card.</p>
+      <p><b>Board cards</b> (gold dot) win the box they match as soon as they are played.</p>
+      <p><b>End of round.</b> The first player out of cards is paid by everyone for the cards they still hold (A=1 … 9=9, 10 and faces=10). Anyone still holding a board card must double that box. Playing your whole hand in one go is a <i>Grand opéra</i>: you also take the whole board.</p>
+      <p><b>End of game.</b> When someone can't pay any more, the player with the most points wins.</p>`,
+  },
+  fr: {
+    rankTxt: {1:"A",11:"V",12:"D",13:"R"},
+    rankName: {1:"as",11:"valet",12:"dame",13:"roi"},
+    defaultName: "Vous",
+    rules: "Règles", newGame: "Nouvelle partie", round: n => `Manche ${n}`,
+    dealerShort: " · D", dealerLong: " · Donneur",
+    freeStart: "Départ libre", next: "Suivante :",
+    cantStake: p => `${you(p) ? "Vous ne pouvez" : p.name + " ne peut"} plus miser pour une nouvelle manche.`,
+    roundsPlayed: n => `${n} manches jouées.`,
+    roundStart: (n, stake, d) => `Manche ${n} : chacun mise ${stake}. ${you(d) ? "Vous distribuez." : d.name + " distribue."}`,
+    sans: r => `Sans ${r}`,
+    saysSans: (p, r) => `${p.name} : « Sans ${r} ! »`,
+    pass: "Passe",
+    nobodyKing: p => `Personne n'a de roi. ${you(p) ? "Vous commencez" : p.name + " commence"} une nouvelle suite.`,
+    allPass: p => `Tout le monde passe. ${you(p) ? "Vous commencez" : p.name + " commence"} une nouvelle suite.`,
+    ruleLbl: "Quand personne n'a la carte manquante",
+    ruleOpts: ["On passe à la carte suivante, jusqu'au roi (règle du livret)", "Le dernier joueur repart avec la carte de son choix"],
+    ruleNoteRestart: "<p><b>Variante choisie :</b> quand personne n'a la carte manquante, le dernier joueur commence tout de suite une nouvelle suite avec la carte de son choix.</p>",
+    nobodyHas: (r, p, r2) => `Personne n'a de ${r}. ${you(p) ? "Vous continuez" : p.name + " continue"} avec ${r2}.`,
+    turnFree: "À vous : posez n'importe quelle carte pour commencer une suite.",
+    turnChoose: r => `À vous : choisissez quel ${r} poser.`,
+    turnOne: r => `À vous : posez votre ${r}.`,
+    plays: (p, c) => `${you(p) ? "Vous posez" : p.name + " pose"} ${c}`,
+    takes: (p, c, nm, n) => `${you(p) ? "Vous posez" : p.name + " pose"} ${c} : « ${nm} qui prend ! » +${n}`,
+    nain: "Nain jaune",
+    held: (p, c, n) => you(p) ? `Vous aviez ${c} et doublez la case (+${n}).` : `${p.name} avait ${c} et double la case (+${n}).`,
+    couldNotPay: p => `${you(p) ? "Vous n'avez" : p.name + " n'a"} pas pu payer en entier.`,
+    grandTitle: p => `Grand opéra ! ${you(p) ? "Vous raflez" : p.name + " rafle"} tout`,
+    outTitle: p => you(p) ? "Vous n'avez plus de cartes !" : `${p.name} n'a plus de cartes !`,
+    thPlayer: "Joueur", thCards: "Cartes", thBoard: "Plateau", thRound: "Manche", thTotal: "Total", thPoints: "Points",
+    grandNote: (p, n) => `${you(p) ? "Vous avez" : p.name + " a"} posé toute ${you(p) ? "votre" : "sa"} main d'un coup et ${you(p) ? "ramassez" : "ramasse"} aussi le plateau : <b>+${n}</b>.`,
+    stockNote: cs => `Cartes du plateau restées au talon : ${cs}. Ces cases restent pour la manche suivante.`,
+    seeResults: "Voir les résultats", nextRound: "Manche suivante",
+    youWin: "Vous gagnez ! 🎉", wins: p => `${p.name} gagne`,
+    gameOver: r => `Fin de partie : ${r}`, playAgain: "Rejouer",
+    language: "Langue", yourName: "Votre nom", playersLbl: "Joueurs à la table (vous + ordinateur)",
+    startPts: "Points de départ", speed: "Vitesse du jeu", speeds: ["Tranquille","Normale","Rapide"],
+    autoplay: "Poser ma carte automatiquement quand je n'ai qu'un seul choix", deal: "Distribuer",
+    howTo: "Règle du jeu", gotIt: "Compris",
+    rulesHTML: S => `
+      <p><b>À chaque manche</b>, chaque joueur mise 15 points sur le plateau : 1 sur le 10${S.D}, 2 sur le valet ${S.C}, 3 sur la dame ${S.S}, 4 sur le roi ${S.H} et 5 sur le 7${S.D}, le <i>Nain jaune</i> au centre.</p>
+      <p><b>Les suites.</b> On pose les cartes dans l'ordre as, 2, 3 … 10, valet, dame, roi, sans tenir compte de la couleur. On doit continuer tant qu'on a la carte suivante. Sinon, on annonce <i>« Sans … »</i> et le joueur suivant qui a cette carte continue.</p>
+      <p>Si personne ne l'a, le dernier joueur passe à la carte suivante. Après un roi, il commence une nouvelle suite avec la carte de son choix.</p>
+      <p><b>Les cartes du plateau</b> (point doré) ramassent leur case dès qu'elles sont posées.</p>
+      <p><b>Fin de manche.</b> Le premier joueur sans cartes reçoit de chacun la valeur des cartes qui lui restent (as=1 … 9=9, 10 et figures=10). Qui garde une carte du plateau en main doit doubler la case. Poser toute sa main d'un coup, c'est le <i>Grand opéra</i> : on ramasse aussi tout le plateau.</p>
+      <p><b>Fin de partie.</b> Quand un joueur ne peut plus payer, celui qui a le plus de points gagne.</p>`,
+  },
+};
+const T = () => I18N[LANG];
+const RANK_TXT = r => T().rankTxt[r] || String(r);
+const RANK_NAME = r => T().rankName[r] || String(r);
+const cardValue = c => Math.min(c.r, 10);
+const BOXES = [
+  {r:10, s:"D", stake:1, pos:"tl"},
+  {r:11, s:"C", stake:2, pos:"tr"},
+  {r:12, s:"S", stake:3, pos:"bl"},
+  {r:13, s:"H", stake:4, pos:"br"},
+  {r:7,  s:"D", stake:5, pos:"c", nain:true},
+];
+const STAKE_TOTAL = BOXES.reduce((a,b)=>a+b.stake,0); // 15
+const DEAL = {2:[22,8],3:[15,7],4:[12,4],5:[9,7],6:[8,4],7:[7,3],8:[6,4]};
+const AI_NAMES = ["Margot","Lucien","Odile","Gaston"];
+const AV_COLORS = ["#7fd1ff","#ffb36b","#c7a6ff","#9be28f","#ff9aa8"];
+
+const boxIndex = c => BOXES.findIndex(b => b.r === c.r && b.s === c.s);
+const cardTxt = c => RANK_TXT(c.r) + SUIT_CH[c.s];
+
+function makeDeck(){
+  const d=[]; let id=0;
+  for (const s of ["S","H","D","C"]) for (let r=1;r<=13;r++) d.push({r,s,id:id++});
+  return d;
+}
+function shuffle(a){
+  for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+const sortHand = h => h.sort((a,b)=> a.r-b.r || "SHDC".indexOf(a.s)-"SHDC".indexOf(b.s));
+
+/* ================= STATE ================= */
+let G = null;
+let SPEED = 1;
+let GEN = 0;
+const ABORT = new Error("abort");
+const sleep = ms => { const gen = GEN; return ((ms*SPEED <= 0) ? Promise.resolve() : new Promise(r=>setTimeout(r, ms*SPEED))).then(()=>{ if (gen !== GEN) throw ABORT; }); };
+
+function newGame(opts){
+  const n = opts.players;
+  const players = [];
+  const isDefault = !opts.name || /^(you|vous)$/i.test(opts.name);
+  players.push({name: isDefault ? T().defaultName : opts.name, you: isDefault && !opts.allAI, human: !opts.allAI, chips: opts.chips, hand: [], color: AV_COLORS[0]});
+  const names = shuffle(AI_NAMES.slice());
+  for (let i=1;i<n;i++) players.push({name: names[i-1], human:false, chips: opts.chips, hand: [], color: AV_COLORS[i]});
+  G = { n, players, board: BOXES.map(()=>0), dealer: Math.floor(Math.random()*n), round: 0,
+        pile: [], need: null, leader: 0, active: -1, stock: [], over: false,
+        autoplay: !!opts.autoplay, rule: opts.rule === "restart" ? "restart" : "pdf", maxRounds: opts.maxRounds || 0 };
+  return G;
+}
+
+/* ================= AI ================= */
+function aiPick(p, options, free){
+  if (!free) return options.find(c => boxIndex(c) >= 0) || options[0];
+  const has = r => p.hand.some(c => c.r === r);
+  let best = null, bestScore = -1e9;
+  const ranks = [...new Set(p.hand.map(c=>c.r))];
+  for (const r of ranks){
+    let x = r, len = 0, board = 0, value = 0;
+    while (x <= 13 && has(x)){
+      len++;
+      if (p.hand.some(c => c.r === x && boxIndex(c) >= 0)) board++;
+      value += Math.min(x,10);
+      x++;
+    }
+    const reachK = x > 13;
+    const score = len*10 + (reachK ? 22 : 0) + board*7 + value*0.4 + Math.random();
+    if (score > bestScore){ bestScore = score; best = r; }
+  }
+  const opts = p.hand.filter(c => c.r === best);
+  return opts.find(c => boxIndex(c) >= 0) || opts[0];
+}
+
+/* ================= ENGINE ================= */
+function pay(from, amount){ const paid = Math.min(amount, from.chips); from.chips -= paid; return paid; }
+
+async function runGame(){
+  try {
+    while (true){
+      const over = await playRound();
+      if (over) break;
+    }
+  } catch(e){ if (e !== ABORT) throw e; }
+}
+
+// returns true when the game is over
+async function playRound(){
+  const g = G, n = g.n, P = g.players;
+  const broke = P.find(p => p.chips < STAKE_TOTAL);
+  if (broke){ await UI.endGame(T().cantStake(broke)); return true; }
+  if (g.maxRounds && g.round >= g.maxRounds){ await UI.endGame(T().roundsPlayed(g.maxRounds)); return true; }
+  g.round++;
+  g.pile = []; g.need = null; g.active = -1;
+  for (const p of P){ p.chips -= STAKE_TOTAL; p.hand = []; }
+  BOXES.forEach((b,i)=> g.board[i] += b.stake * n);
+  // deal, three at a time, starting left of the dealer
+  const deck = shuffle(makeDeck());
+  const [per] = DEAL[n];
+  let k = 0;
+  for (let given = 0; given < per; given += 3)
+    for (let j=1;j<=n;j++){
+      const p = P[(g.dealer + j) % n];
+      for (let t=0; t<3 && given+t<per; t++) p.hand.push(deck[k++]);
+    }
+  g.stock = deck.slice(k);
+  P.forEach(p => sortHand(p.hand));
+  g.leader = (g.dealer + 1) % n; g.first = g.leader;
+  g.streakP = -1; g.streakN = 0; g.handSize = per;
+  UI.render();
+  await UI.msg(T().roundStart(g.round, STAKE_TOTAL, P[g.dealer]), 1100);
+
+  while (true){
+    const L = g.leader, p = P[L];
+    const free = g.need === null;
+    const options = free ? p.hand.slice() : p.hand.filter(c => c.r === g.need);
+    if (options.length === 0){
+      g.active = L; UI.render();
+      UI.bubble(L, T().sans(RANK_TXT(g.need)));
+      await UI.msg(T().saysSans(p, RANK_NAME(g.need)), 800);
+      let found = -1;
+      for (let j=1;j<n;j++){
+        const q = (L + j) % n;
+        if (P[q].hand.some(c => c.r === g.need)){ found = q; break; }
+        g.active = q; UI.render(); UI.bubble(q, T().pass); await sleep(380);
+      }
+      if (found >= 0){ g.leader = found; continue; }
+      if (g.need === 13 || g.rule === "restart"){
+        const wasKing = g.need === 13;
+        g.need = null;
+        await UI.msg(wasKing ? T().nobodyKing(p) : T().allPass(p), 900);
+      } else {
+        await UI.msg(T().nobodyHas(RANK_NAME(g.need), p, RANK_NAME(g.need+1)), 900);
+        g.need++;
+      }
+      continue;
+    }
+    g.active = L; UI.render();
+    let card;
+    if (p.human && UI.humanPick){
+      UI.msg(free ? T().turnFree : options.length > 1 ? T().turnChoose(RANK_NAME(g.need)) : T().turnOne(RANK_NAME(g.need)), 0);
+      card = await UI.humanPick(options);
+    } else {
+      await sleep(650);
+      card = aiPick(p, options, free);
+    }
+    // play the card
+    p.hand.splice(p.hand.indexOf(card), 1);
+    g.pile.push(card);
+    if (g.streakP === L) g.streakN++; else { g.streakP = L; g.streakN = 1; }
+    const bi = boxIndex(card);
+    let took = 0;
+    if (bi >= 0){ took = g.board[bi]; p.chips += took; g.board[bi] = 0; }
+    UI.render(card);
+    if (bi >= 0){
+      UI.flashBox(bi);
+      UI.bubble(L, `+${took}`, true);
+      let nm = BOXES[bi].nain ? T().nain : RANK_NAME(card.r);
+      nm = nm.charAt(0).toUpperCase() + nm.slice(1);
+      await UI.msg(T().takes(p, cardTxt(card), nm, took), 1100);
+    } else {
+      UI.msg(T().plays(p, cardTxt(card)), 0);
+    }
+    if (p.hand.length === 0) return await endRound(L);
+    g.need = card.r === 13 ? null : card.r + 1;
+  }
+}
+
+async function endRound(w){
+  const g = G, P = g.players, W = P[w];
+  g.active = -1;
+  let broke = null;
+  const grand = g.streakP === w && g.streakN === g.handSize;
+  const rows = [];
+  for (let i=0;i<g.n;i++){
+    const p = P[i];
+    const row = {name:p.name, hand:p.hand.slice(), paid:0, penalty:0, owed:0};
+    if (i !== w){
+      row.owed = p.hand.reduce((a,c)=>a+cardValue(c),0);
+      row.paid = pay(p, row.owed);
+      W.chips += row.paid;
+      if (row.paid < row.owed) broke = broke || p;
+    }
+    rows.push(row);
+  }
+  let boardWon = 0;
+  if (grand){ boardWon = g.board.reduce((a,b)=>a+b,0); W.chips += boardWon; g.board = g.board.map(()=>0); }
+  const penaltyNotes = [];
+  for (let i=0;i<g.n;i++){
+    if (i === w) continue;
+    const p = P[i];
+    for (const c of p.hand){
+      const bi = boxIndex(c);
+      if (bi < 0) continue;
+      const amt = g.board[bi];
+      const paid = pay(p, amt);
+      g.board[bi] += paid; rows[i].penalty += paid;
+      if (amt > 0) penaltyNotes.push(T().held(p, cardTxt(c), paid));
+      if (paid < amt) broke = broke || p;
+    }
+  }
+  const stockBoard = g.stock.filter(c => boxIndex(c) >= 0);
+  g.dealer = g.first;
+  UI.render();
+  await UI.roundSummary({winner:W, grand, boardWon, rows, penaltyNotes, stockBoard, broke, w});
+  if (broke){ await UI.endGame(T().couldNotPay(broke)); return true; }
+  return false;
+}
+
+/* ================= DOM UI ================= */
+const $ = id => document.getElementById(id);
+function cardHTML(c, extra=""){
+  const face = c.r >= 11;
+  const cls = `card ${RED(c.s)?"red":""} ${face?"face":""} ${boxIndex(c)>=0?"onboard":""} ${extra}`;
+  const mid = face ? `${RANK_TXT(c.r)}` : SUIT_CH[c.s];
+  return `<div class="${cls}" data-id="${c.id}"><div class="tl"><span class="r">${RANK_TXT(c.r)}</span><span class="s">${SUIT_CH[c.s]}</span></div><div class="mid">${mid}</div></div>`;
+}
+
+const DomUI = {
+  pickResolver:null, pickOptions:null, msgPrev:"",
+  render(newCard){
+    const g = G; if (!g) return;
+    $("roundInfo").textContent = g.round ? T().round(g.round) : "";
+    // opponents
+    let h = "";
+    for (let i=1;i<g.n;i++){
+      const p = g.players[i];
+      h += `<div class="opp ${g.active===i?"active":""}" id="seat${i}">
+        <div class="avatar" style="background:${p.color}">${p.name[0]}</div>
+        <div class="name">${p.name}${g.dealer===i?T().dealerShort:""}</div>
+        <div class="meta"><span><span class="backicon"></span>${p.hand.length}</span><span><span class="coin"></span>${p.chips}</span></div>
+        <div class="bubble" id="bub${i}"></div></div>`;
+    }
+    $("opps").innerHTML = h;
+    // board
+    let b = "";
+    BOXES.forEach((bx,i)=>{
+      b += `<div class="box ${bx.pos}" id="box${i}">${cardHTML({r:bx.r,s:bx.s,id:-1})}<div class="amt"><span class="coin"></span>${g.board[i]}</div></div>`;
+    });
+    $("board").innerHTML = b;
+    // pile
+    const last = g.pile.slice(-4);
+    const pw = $("pile").clientWidth || 150;
+    const cw = Math.min(window.innerWidth*0.15, 60);
+    const step = last.length > 1 ? Math.min(cw*0.55, (pw - cw)/(last.length-1)) : 0;
+    const start = (pw - (cw + step*(last.length-1)))/2;
+    $("pile").innerHTML = last.map((c,i)=> cardHTML(c, (newCard && c===newCard)?"pop":"").replace('class="card', `style="left:${start+i*step}px" class="card`)).join("");
+    $("need").innerHTML = g.round===0 ? "" : g.need===null ? `<b>${T().freeStart}</b>` : `${T().next} <b>${RANK_TXT(g.need)}</b>`;
+    // me
+    const me = g.players[0];
+    $("me").classList.toggle("active", g.active===0);
+    $("meName").textContent = me.name + (g.dealer===0 ? T().dealerLong : "");
+    $("meMeta").innerHTML = `<span><span class="backicon"></span>${me.hand.length}</span> &nbsp; <span><span class="coin"></span>${me.chips}</span>`;
+    this.renderHand();
+  },
+  renderHand(){
+    const me = G.players[0], hand = $("hand");
+    const W = hand.clientWidth || (Math.min(window.innerWidth,560) - 32);
+    const len = Math.max(me.hand.length, 1);
+    const rows = len > 16 ? 3 : 2;
+    const perRow = Math.min(8, Math.max(5, Math.ceil(len/rows)));
+    const gap = 5;
+    const cw = Math.floor(Math.min(64, (W - gap*(perRow-1)) / perRow));
+    hand.style.setProperty("--cw", cw+"px");
+    hand.style.setProperty("--gap", gap+"px");
+    const opts = this.pickOptions;
+    hand.classList.toggle("turn", !!opts);
+    hand.innerHTML = me.hand.map(c => cardHTML(c, opts && opts.includes(c) ? "playable" : "")).join("");
+  },
+  bubble(i, text, take){
+    const el = i===0 ? $("meBubble") : $("bub"+i);
+    if (!el) return;
+    el.textContent = text; el.classList.toggle("take", !!take); el.classList.add("show");
+    clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove("show"), 1100*Math.max(SPEED,.4));
+  },
+  flashBox(i){ const el=$("box"+i); if (el){ el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); } },
+  async msg(text, ms){
+    $("status").innerHTML = (this.msgPrev ? `<div class="prev">${this.msgPrev}</div>` : "") + `<div>${text}</div>`;
+    this.msgPrev = text;
+    if (ms) await sleep(ms);
+  },
+  async humanPick(options){
+    if (G.autoplay && options.length === 1){ await sleep(500); return options[0]; }
+    this.pickOptions = options; this.renderHand();
+    const c = await new Promise(res => this.pickResolver = res);
+    this.pickOptions = null; this.pickResolver = null;
+    return c;
+  },
+  modal(html){ $("panel").innerHTML = html; $("modal").classList.add("show"); },
+  closeModal(){ $("modal").classList.remove("show"); },
+  waitButton(id){ return new Promise(res => $(id).onclick = () => { this.closeModal(); res(); }); },
+  async roundSummary(s){
+    const title = s.grand ? T().grandTitle(s.winner) : T().outTitle(s.winner);
+    let rows = s.rows.map((r,i)=>{
+      const net = i===s.w ? s.rows.reduce((a,x)=>a+x.paid,0) + s.boardWon : -(r.paid + r.penalty);
+      return `<tr><td><b>${r.name}</b><div class="minis">${r.hand.map(c=>cardHTML(c)).join("")}</div></td>
+        <td>${i===s.w?"—":r.owed}</td><td>${r.penalty||"—"}</td>
+        <td class="${net>=0?"pos":"neg"}">${net>=0?"+":""}${net}</td><td><b>${G.players[i].chips}</b></td></tr>`;
+    }).join("");
+    let notes = "";
+    if (s.grand) notes += `<p>${T().grandNote(s.winner, s.boardWon)}</p>`;
+    if (s.penaltyNotes.length) notes += `<p>${s.penaltyNotes.join("<br>")}</p>`;
+    if (s.stockBoard.length) notes += `<p>${T().stockNote(s.stockBoard.map(cardTxt).join(" "))}</p>`;
+    this.modal(`<h2>${title}</h2>
+      <table><tr><th>${T().thPlayer}</th><th>${T().thCards}</th><th>${T().thBoard}</th><th>${T().thRound}</th><th>${T().thTotal}</th></tr>${rows}</table>
+      ${notes}<div class="center"><button class="btn" id="mOk">${s.broke?T().seeResults:T().nextRound}</button></div>`);
+    await this.waitButton("mOk");
+  },
+  async endGame(reason){
+    G.over = true;
+    const ranking = G.players.slice().sort((a,b)=>b.chips-a.chips);
+    const meWins = ranking[0] === G.players[0];
+    this.modal(`<h2>${meWins ? T().youWin : T().wins(ranking[0])}</h2>
+      <p>${T().gameOver(reason)}</p>
+      <table><tr><th>${T().thPlayer}</th><th>${T().thPoints}</th></tr>${ranking.map((p,i)=>`<tr><td>${i+1}. ${p.name}</td><td><b>${p.chips}</b></td></tr>`).join("")}</table>
+      <div class="center"><button class="btn" id="mAgain">${T().playAgain}</button></div>`);
+    $("mAgain").onclick = () => { this.closeModal(); showSetup(); };
+  },
+};
+
+/* ================= SETUP & RULES ================= */
+const SETTINGS_KEY = "nainjaune.settings";
+function defaultLang(){
+  try { return /^fr/i.test(navigator.language || "") ? "fr" : "en"; } catch(e){ return "en"; }
+}
+function loadSettings(){
+  const d = {name:"", players:4, chips:100, speed:1, autoplay:false, rule:"pdf", lang:defaultLang()};
+  try { return Object.assign(d, JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")); }
+  catch(e){ return d; }
+}
+function saveSettings(s){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch(e){} }
+function applyLang(lang){
+  LANG = I18N[lang] ? lang : "en";
+  document.documentElement.lang = LANG;
+  $("btnRules").textContent = T().rules;
+  $("btnNew").textContent = T().newGame;
+  $("btnLang").textContent = LANG === "fr" ? "EN" : "FR";
+  if (G){ G.players.forEach(p => { if (p.you) p.name = T().defaultName; }); UI.render(); }
+}
+function showSetup(){
+  const s = loadSettings();
+  const draw = () => {
+    const seg = (key, vals, labels) => vals.map((v,i)=>`<button class="seg ${s[key]===v?"on":""}" data-k="${key}" data-v="${v}">${labels[i]}</button>`).join("");
+    const L = T();
+    UI.modal(`<h2>Nain Jaune</h2>
+      <label class="lbl">${L.language}</label><div class="row">${seg("lang",["fr","en"],["Français","English"])}</div>
+      <label class="lbl">${L.yourName}</label><input type="text" id="sName" maxlength="12" placeholder="${L.defaultName}" value="${(s.name||"").replace(/"/g,"")}">
+      <label class="lbl">${L.playersLbl}</label><div class="row">${seg("players",[3,4,5],["3","4","5"])}</div>
+      <label class="lbl">${L.startPts}</label><div class="row">${seg("chips",[60,100,150],["60","100","150"])}</div>
+      <label class="lbl">${L.ruleLbl}</label><div class="row col">${seg("rule",["pdf","restart"],L.ruleOpts)}</div>
+      <label class="lbl">${L.speed}</label><div class="row">${seg("speed",[1.6,1,0.55],L.speeds)}</div>
+      <label class="check"><input type="checkbox" id="sAuto" ${s.autoplay?"checked":""}> ${L.autoplay}</label>
+      <div class="center"><button class="btn" id="sGo">${L.deal}</button></div>`);
+    document.querySelectorAll(".seg").forEach(b => b.onclick = () => {
+      const k = b.dataset.k;
+      s.name = $("sName").value.trim(); s.autoplay = $("sAuto").checked;
+      if (k === "lang"){ s.lang = b.dataset.v; saveSettings(s); applyLang(s.lang); draw(); return; }
+      if (k === "rule"){ s.rule = b.dataset.v; document.querySelectorAll('.seg[data-k="rule"]').forEach(x => x.classList.toggle("on", x===b)); return; }
+      s[k] = Number(b.dataset.v);
+      document.querySelectorAll(`.seg[data-k="${k}"]`).forEach(x => x.classList.toggle("on", x===b));
+    });
+    $("sGo").onclick = () => {
+      s.name = $("sName").value.trim(); s.autoplay = $("sAuto").checked;
+      saveSettings(s);
+      startGame(s);
+    };
+  };
+  draw();
+}
+function startGame(s){
+  GEN++;
+  UI.closeModal();
+  UI.pickOptions = null; UI.pickResolver = null; UI.msgPrev = "";
+  $("status").innerHTML = "";
+  SPEED = s.speed;
+  newGame({name:s.name, players:s.players, chips:s.chips, autoplay:s.autoplay, rule:s.rule});
+  applyLang(LANG);
+  runGame();
+}
+function showRules(){
+  UI.modal(`<h2>${T().howTo}</h2>${T().rulesHTML(SUIT_CH)}${(G ? G.rule : loadSettings().rule) === "restart" ? T().ruleNoteRestart : ""}
+    <div class="center"><button class="btn" id="rOk">${T().gotIt}</button></div>`);
+  $("rOk").onclick = () => UI.closeModal();
+}
+
+let UI = (typeof window !== "undefined" && window.UI_IMPL) || DomUI;
+
+if (typeof document !== "undefined" && !(window.UI_IMPL)){
+  $("hand").addEventListener("click", e => {
+    const el = e.target.closest(".card"); if (!el || !UI.pickResolver) return;
+    const id = Number(el.dataset.id);
+    const c = (UI.pickOptions||[]).find(x => x.id === id);
+    if (c) UI.pickResolver(c);
+  });
+  $("btnRules").onclick = showRules;
+  $("btnNew").onclick = () => showSetup();
+  $("btnLang").onclick = () => {
+    const s = loadSettings(); s.lang = LANG === "fr" ? "en" : "fr"; saveSettings(s); applyLang(s.lang);
+    if ($("modal").classList.contains("show")){
+      if ($("sGo")) showSetup(); else if ($("rOk")) showRules();
+    }
+  };
+  window.addEventListener("resize", () => G && UI.render());
+  const s = loadSettings();
+  SPEED = s.speed;
+  LANG = I18N[s.lang] ? s.lang : "en";
+  newGame({name:s.name, players:s.players, chips:s.chips});
+  applyLang(LANG); showSetup();
+}
+</script>
+</body>
+</html>
