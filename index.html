@@ -29,6 +29,8 @@ h1{font-family:Georgia,"Times New Roman",serif;font-size:22px;margin:0;color:var
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--gold2)}
 .btn.ghost{background:rgba(255,255,255,.14);color:#fff;box-shadow:none;padding:7px 10px;font-size:13px;white-space:nowrap}
 header .btns{display:flex;gap:5px;flex:none}
+.btn.icon{padding:5px 7px;line-height:0}.btn.icon svg{width:20px;height:20px}
+@media (max-width:400px){ h1{font-size:19px} .btn.ghost{padding:7px 8px} }
 h1{white-space:nowrap}
 .sym{font-variant-emoji:text}
 
@@ -135,6 +137,7 @@ input[type=text]{width:100%;font-size:17px;padding:10px 12px;border-radius:12px;
   <header>
     <div><h1>Nain Jaune</h1><div class="round" id="roundInfo"></div></div>
     <div class="btns">
+      <button class="btn ghost icon" id="btnSound" aria-label="Sound"></button>
       <button class="btn ghost" id="btnLang" aria-label="Language">FR</button>
       <button class="btn ghost" id="btnRules">Rules</button>
       <button class="btn ghost" id="btnNew">New game</button>
@@ -290,6 +293,57 @@ function shuffle(a){
 }
 const sortHand = h => h.sort((a,b)=> a.r-b.r || "SHDC".indexOf(a.s)-"SHDC".indexOf(b.s));
 
+
+/* ================= SOUND (Web Audio, no files) ================= */
+const SFX = {
+  ctx: null, master: null, on: true,
+  unlock(){
+    try {
+      if (!this.ctx){
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain(); this.master.gain.value = 0.7; this.master.connect(this.ctx.destination);
+        const b = this.ctx.createBuffer(1, 1, 22050), src = this.ctx.createBufferSource();
+        src.buffer = b; src.connect(this.ctx.destination); src.start(0);
+      }
+      if (this.ctx.state !== "running") this.ctx.resume().catch(()=>{});
+    } catch(e){}
+  },
+  tone(freq, at, dur, o = {}){
+    const c = this.ctx, t = c.currentTime + at + 0.01;
+    const osc = c.createOscillator(), g = c.createGain();
+    osc.type = o.type || "triangle";
+    osc.frequency.setValueAtTime(freq, t);
+    if (o.slide) osc.frequency.exponentialRampToValueAtTime(freq * o.slide, t + dur);
+    const v = o.vol || 0.15;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(v, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  },
+  seq(notes, step, dur, o){ notes.forEach((f,i) => this.tone(f, i*step, dur, o)); },
+  play(name){
+    if (!this.on || !this.ctx || this.ctx.state !== "running") return;
+    try {
+      switch (name){
+        case "card": this.tone(900, 0, 0.07, {vol:0.07, slide:0.55}); break;
+        case "sans": this.tone(392, 0, 0.14, {type:"sine", vol:0.12}); this.tone(294, 0.13, 0.22, {type:"sine", vol:0.12}); break;
+        case "turn": this.tone(784, 0, 0.16, {type:"sine", vol:0.11}); this.tone(1175, 0.09, 0.26, {type:"sine", vol:0.09}); break;
+        case "take": this.seq([1047,1319,1568], 0.07, 0.22, {vol:0.16}); this.tone(2093, 0.21, 0.4, {type:"sine", vol:0.1}); break;
+        case "nain": this.seq([784,988,1175,1568,1976], 0.07, 0.25, {vol:0.16}); this.tone(2349, 0.36, 0.6, {type:"sine", vol:0.12}); this.tone(1568, 0.36, 0.6, {type:"sine", vol:0.08}); break;
+        case "penalty": this.tone(220, 0, 0.35, {vol:0.12, slide:0.7}); break;
+        case "win": this.seq([523,659,784], 0.1, 0.2, {vol:0.15}); this.tone(1047, 0.3, 0.5, {vol:0.15}); break;
+        case "lose": this.seq([440,370,294], 0.14, 0.24, {type:"sine", vol:0.12}); break;
+        case "grand": this.seq([523,659,784,1047,784,1047,1319,1568], 0.08, 0.22, {vol:0.15}); this.tone(2093, 0.66, 0.8, {type:"sine", vol:0.1}); break;
+        case "gameWin": this.seq([523,523,523,698,880,784,1047], 0.11, 0.25, {vol:0.15}); this.tone(1047, 0.8, 0.9, {type:"sine", vol:0.12}); break;
+        case "gameLose": this.seq([392,349,311,262], 0.2, 0.32, {type:"sine", vol:0.12}); break;
+      }
+    } catch(e){}
+  },
+};
+const sfx = n => SFX.play(n);
+
 /* ================= STATE ================= */
 let G = null;
 let SPEED = 1;
@@ -376,7 +430,7 @@ async function playRound(){
     const options = free ? p.hand.slice() : p.hand.filter(c => c.r === g.need);
     if (options.length === 0){
       g.active = L; UI.render();
-      UI.bubble(L, T().sans(RANK_TXT(g.need)));
+      UI.bubble(L, T().sans(RANK_TXT(g.need))); sfx("sans");
       await UI.msg(T().saysSans(p, RANK_NAME(g.need)), 800);
       let found = -1;
       for (let j=1;j<n;j++){
@@ -412,6 +466,7 @@ async function playRound(){
     let took = 0;
     if (bi >= 0){ took = g.board[bi]; p.chips += took; g.board[bi] = 0; }
     UI.render(card);
+    sfx(bi >= 0 ? (BOXES[bi].nain ? "nain" : "take") : "card");
     if (bi >= 0){
       UI.flashBox(bi);
       UI.bubble(L, `+${took}`, true);
@@ -462,6 +517,7 @@ async function endRound(w){
   const stockBoard = g.stock.filter(c => boxIndex(c) >= 0);
   g.dealer = g.first;
   UI.render();
+  sfx(grand ? "grand" : W.human ? "win" : rows.some((r,i)=>i!==w && P[i].human && r.penalty>0) ? "penalty" : "lose");
   await UI.roundSummary({winner:W, grand, boardWon, rows, penaltyNotes, stockBoard, broke, w});
   if (broke){ await UI.endGame(T().couldNotPay(broke)); return true; }
   return false;
@@ -541,7 +597,7 @@ const DomUI = {
   },
   async humanPick(options){
     if (G.autoplay && options.length === 1){ await sleep(500); return options[0]; }
-    this.pickOptions = options; this.renderHand();
+    this.pickOptions = options; this.renderHand(); sfx("turn");
     const c = await new Promise(res => this.pickResolver = res);
     this.pickOptions = null; this.pickResolver = null;
     return c;
@@ -570,6 +626,7 @@ const DomUI = {
     G.over = true;
     const ranking = G.players.slice().sort((a,b)=>b.chips-a.chips);
     const meWins = ranking[0] === G.players[0];
+    sfx(meWins ? "gameWin" : "gameLose");
     this.modal(`<h2>${meWins ? T().youWin : T().wins(ranking[0])}</h2>
       <p>${T().gameOver(reason)}</p>
       <table><tr><th>${T().thPlayer}</th><th>${T().thPoints}</th></tr>${ranking.map((p,i)=>`<tr><td>${i+1}. ${p.name}</td><td><b>${p.chips}</b></td></tr>`).join("")}</table>
@@ -661,9 +718,19 @@ if (typeof document !== "undefined" && !(window.UI_IMPL)){
     }
   };
   window.addEventListener("resize", () => G && UI.render());
+  ["pointerdown","touchend","click","keydown"].forEach(ev => document.addEventListener(ev, () => SFX.unlock(), {capture:true, passive:true}));
+  const drawSound = () => {
+    $("btnSound").innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>${SFX.on ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="M17 9l5 6M22 9l-5 6"/>'}</svg>`;
+    $("btnSound").setAttribute("aria-pressed", SFX.on ? "true" : "false");
+  };
+  $("btnSound").onclick = () => {
+    SFX.on = !SFX.on; const st = loadSettings(); st.sound = SFX.on; saveSettings(st); drawSound();
+    SFX.unlock(); sfx("turn");
+  };
   const s = loadSettings();
   SPEED = s.speed;
   LANG = I18N[s.lang] ? s.lang : "en";
+  SFX.on = s.sound !== false; drawSound();
   newGame({name:s.name, players:s.players, chips:s.chips});
   applyLang(LANG); showSetup();
 }
