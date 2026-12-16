@@ -108,6 +108,8 @@ h1{white-space:nowrap}
 /* the 5 paying cards: suits 50% bigger than the original size */
 .card.onboard .tl .s{font-size:1.275em}
 .card.onboard:not(.face) .mid{font-size:2.625em;bottom:.04em;right:.08em}
+/* J♣, Q♠, K♥: suit 75% bigger than the original size */
+.card.onboard.face .tl .s{font-size:1.49em;margin-top:0}
 .card.face{background:linear-gradient(160deg,var(--cream) 55%,#fbefc9)}
 .card.onboard::after{content:"";position:absolute;right:3px;top:3px;width:.42em;height:.42em;border-radius:50%;
   background:var(--gold);box-shadow:0 0 0 1px #8a6a00}
